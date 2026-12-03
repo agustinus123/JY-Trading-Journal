@@ -41,7 +41,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border"
                           :class="streamConnected ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'">
                         <span class="w-1.5 h-1.5 rounded-full animate-pulse" :class="streamConnected ? 'bg-emerald-500' : 'bg-amber-500'"></span>
-                        <span x-text="streamConnected ? 'Real-Time MT5' : 'Connecting...'"></span>
+                        <span x-text="streamConnected ? 'Real-Time MT5' : (account ? 'Disconnected' : 'Connecting...')"></span>
                     </span>
                 </div>
             </div>
@@ -778,6 +778,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
                 loading: true,
                 streamConnected: false,
                 isFetching: false,
+                maxSyncAgeSeconds: 90,
                 fetchRequestId: 0,
                 lastSyncStamp: '',
                 account: null,
@@ -823,11 +824,11 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
 
                 startSmartRealtime() {
                     setInterval(async () => {
+                        this.updateConnectionStatus();
                         if (this.isFetching) return;
                         try {
                             const res = await fetch('check-sync.php?t=' + Date.now(), { cache: 'no-store' });
                             if (res.ok) {
-                                this.streamConnected = true;
                                 const stamp = (await res.text()).trim();
                                 if (stamp && stamp !== this.lastSyncStamp) {
                                     this.lastSyncStamp = stamp;
@@ -847,6 +848,7 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
                     this.selectedAccountNumber = String(data.account.account_number);
                     localStorage.setItem('jySelectedTradingAccount', this.selectedAccountNumber);
                     this.account = data.account;
+                    this.updateConnectionStatus();
                     this.stats = data.stats;
                     this.curve = data.curve;
                     this.openPositions = data.open_positions || [];
@@ -862,6 +864,16 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
                     if (!this.hoverPoint) {
                         this.$nextTick(() => this.drawChart());
                     }
+                },
+
+                updateConnectionStatus() {
+                    const lastSync = Number(this.account?.last_updated_epoch);
+                    if (!Number.isFinite(lastSync) || lastSync <= 0) {
+                        this.streamConnected = false;
+                        return;
+                    }
+                    const ageSeconds = Date.now() / 1000 - lastSync;
+                    this.streamConnected = ageSeconds >= -30 && ageSeconds <= this.maxSyncAgeSeconds;
                 },
 
                 async switchAccount() {
@@ -888,7 +900,6 @@ header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
                         const res = await fetch('api-data.php?' + params.toString(), { cache: 'no-store' });
                         const data = await res.json();
                         if (requestId === this.fetchRequestId && data.status === 'success') {
-                            this.streamConnected = true;
                             this.applyData(data);
                         }
                     } catch (err) {
