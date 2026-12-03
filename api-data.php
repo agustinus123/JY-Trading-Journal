@@ -12,12 +12,12 @@ $accounts = $stmt_accounts->fetchAll();
 
 $acc_num = isset($_GET['account']) ? (int)$_GET['account'] : 0;
 if ($acc_num > 0) {
-    $stmt = $pdo->prepare("SELECT * FROM jy_accounts WHERE account_number = ?");
+    $stmt = $pdo->prepare("SELECT *, UNIX_TIMESTAMP(last_updated) AS last_updated_epoch FROM jy_accounts WHERE account_number = ?");
     $stmt->execute([$acc_num]);
     $account = $stmt->fetch();
 }
 if (empty($account)) {
-    $stmt = $pdo->query("SELECT * FROM jy_accounts ORDER BY last_updated DESC LIMIT 1");
+    $stmt = $pdo->query("SELECT *, UNIX_TIMESTAMP(last_updated) AS last_updated_epoch FROM jy_accounts ORDER BY last_updated DESC LIMIT 1");
     $account = $stmt->fetch();
 }
 
