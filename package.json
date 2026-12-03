@@ -1,0 +1,9 @@
+{
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  },
+  "scripts": {
+    "build:css": "tailwindcss -c tailwind.config.js -i ./src/tailwind.css -o ./assets/css/app.css --minify",
+    "dev:css": "tailwindcss -c tailwind.config.js -i ./src/tailwind.css -o ./assets/css/app.css --watch"
+  }
+}
